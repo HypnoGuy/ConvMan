@@ -1,0 +1,50 @@
+spring:
+  config:
+    import:
+      - optional:file:../.env[.properties]
+      - optional:file:.env[.properties]
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # Default to 127.0.0.1 to match docker-compose.yml's IPv4 loopback binding
+    # and avoid Windows IPv6 localhost (::1) resolution latency.
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:${MYSQL_PORT:3306}}/${DB_NAME:${MYSQL_DATABASE:convman}}?sslMode=DISABLED&allowPublicKeyRetrieval=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8&rewriteBatchedStatements=true
+    username: ${DB_USER:${MYSQL_USER:convman}}
+    password: ${DB_PASSWORD:${MYSQL_PASSWORD:convman_dev_password}}
+    hikari:
+      pool-name: ConvManDevHikariPool
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 15000
+      idle-timeout: 300000
+      max-lifetime: 1800000
+      # Proactively recycles connections dropped across Windows sleep / WSL2 pause.
+      keepalive-time: 60000
+  jpa:
+    open-in-view: false
+    show-sql: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: true
+        highlight_sql: true
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+    clean-disabled: true
+
+management:
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.convman: DEBUG
+    org.flywaydb: INFO
+    org.hibernate.SQL: DEBUG
+    org.hibernate.orm.jdbc.bind: TRACE
+    com.zaxxer.hikari: INFO

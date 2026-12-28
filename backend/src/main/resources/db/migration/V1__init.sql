@@ -1,8 +1,9 @@
-CREATE TABLE health_check_logs (
-    id BIGINT NOT NULL AUTO_INCREMENT,
-    source VARCHAR(64) NOT NULL,
-    message VARCHAR(255) NOT NULL,
-    created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-    PRIMARY KEY (id),
-    INDEX idx_health_check_logs_created_at (created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+create table Convention (
+    id bigint auto_increment primary key,
+    code char(6) not null,
+    start_date date not null,
+    end_date date not null,
+    tickets_on_sale_date date null,
+    tickets_off_sale_date date null
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+

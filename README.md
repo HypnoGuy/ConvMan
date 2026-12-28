@@ -40,10 +40,10 @@ From `/backend` (using the included Maven Wrapper):
 
 ```bash
 # macOS / Linux
-./mvnw spring-boot:run
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 
 # Windows PowerShell
-.\mvnw.cmd spring-boot:run
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
 ```
 
 - API base URL: `http://localhost:8080/api/v1`
