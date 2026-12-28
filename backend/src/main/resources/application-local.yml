@@ -1,0 +1,4 @@
+logging:
+  level:
+    com.convman: DEBUG
+    org.flywaydb: INFO
