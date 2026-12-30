@@ -6,7 +6,8 @@ import com.convman.convention.dto.ConventionResponse;
 import com.convman.convention.dto.CreateConventionRequest;
 import com.convman.convention.dto.UpdateConventionRequest;
 import java.util.List;
-import java.util.Locale;
+import java.util.Objects;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,21 +35,20 @@ public class ConventionService {
 
     @Transactional(readOnly = true)
     public ConventionResponse getConventionByCode(String code) {
-        String normalizedCode = normalizeCode(code);
-        Convention convention = conventionRepository.findByCodeIgnoreCase(normalizedCode)
+        String normalizedCode = Convention.normalizeCode(code);
+        Convention convention = conventionRepository.findByCode(normalizedCode)
                 .orElseThrow(() -> new ResourceNotFoundException("Convention not found with code: " + normalizedCode));
         return conventionMapper.toResponse(convention);
     }
 
     @Transactional
     public ConventionResponse createConvention(CreateConventionRequest request) {
-        String normalizedCode = normalizeCode(request.code());
-        if (conventionRepository.existsByCodeIgnoreCase(normalizedCode)) {
+        String normalizedCode = Convention.normalizeCode(request.code());
+        if (conventionRepository.existsByCode(normalizedCode)) {
             throw new ResourceConflictException("Convention already exists with code: " + normalizedCode);
         }
 
         Convention convention = conventionMapper.toEntity(request);
-        convention.setCode(normalizedCode);
         Convention saved = conventionRepository.save(convention);
         return conventionMapper.toResponse(saved);
     }
@@ -56,13 +56,16 @@ public class ConventionService {
     @Transactional
     public ConventionResponse updateConvention(Long id, UpdateConventionRequest request) {
         Convention convention = findOrThrow(id);
-        String normalizedCode = normalizeCode(request.code());
-        if (conventionRepository.existsByCodeIgnoreCaseAndIdNot(normalizedCode, id)) {
+        if (!Objects.equals(convention.getVersion(), request.version())) {
+            throw new ObjectOptimisticLockingFailureException(Convention.class, id);
+        }
+
+        String normalizedCode = Convention.normalizeCode(request.code());
+        if (conventionRepository.existsByCodeAndIdNot(normalizedCode, id)) {
             throw new ResourceConflictException("Convention already exists with code: " + normalizedCode);
         }
 
         conventionMapper.updateEntity(request, convention);
-        convention.setCode(normalizedCode);
         Convention saved = conventionRepository.save(convention);
         return conventionMapper.toResponse(saved);
     }
@@ -76,9 +79,5 @@ public class ConventionService {
     private Convention findOrThrow(Long id) {
         return conventionRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Convention not found with id: " + id));
-    }
-
-    private String normalizeCode(String code) {
-        return code.trim().toUpperCase(Locale.ROOT);
     }
 }

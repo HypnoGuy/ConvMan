@@ -125,7 +125,7 @@ class ConventionController {
                 content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
         @ApiResponse(
                 responseCode = "409",
-                description = "Convention code already exists",
+                description = "Convention code already exists or optimistic locking version conflict",
                 content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     })
     ConventionResponse updateConvention(

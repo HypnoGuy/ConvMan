@@ -1,37 +1,33 @@
 package com.convman.convention;
 
+import com.convman.common.persistence.AuditableEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EntityListeners;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import jakarta.persistence.Version;
-import java.time.Instant;
 import java.time.LocalDate;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
-import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.annotation.LastModifiedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import java.util.Locale;
+import java.util.Objects;
+import org.hibernate.proxy.HibernateProxy;
 
 @Entity
 @Table(
         name = "conventions",
         uniqueConstraints = @UniqueConstraint(name = "uq_conventions_code", columnNames = "code"),
         indexes = @Index(name = "idx_conventions_start_date", columnList = "start_date"))
-@EntityListeners(AuditingEntityListener.class)
-class Convention {
+class Convention extends AuditableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @JdbcTypeCode(SqlTypes.CHAR)
-    @Column(name = "code", nullable = false, unique = true, length = 6, columnDefinition = "char(6)")
+    @Column(name = "code", nullable = false, length = 6)
     private String code;
 
     @Column(name = "start_date", nullable = false)
@@ -46,19 +42,7 @@ class Convention {
     @Column(name = "tickets_off_sale_date")
     private LocalDate ticketsOffSaleDate;
 
-    @CreatedDate
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
-
-    @LastModifiedDate
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt;
-
-    @Version
-    @Column(name = "version", nullable = false)
-    private Long version;
-
-    public Convention() {
+    protected Convention() {
     }
 
     Convention(
@@ -68,11 +52,21 @@ class Convention {
             LocalDate ticketsOnSaleDate,
             LocalDate ticketsOffSaleDate
     ) {
-        this.code = code;
+        this.code = normalizeCode(code);
         this.startDate = startDate;
         this.endDate = endDate;
         this.ticketsOnSaleDate = ticketsOnSaleDate;
         this.ticketsOffSaleDate = ticketsOffSaleDate;
+    }
+
+    static String normalizeCode(String code) {
+        return code == null ? null : code.trim().toUpperCase(Locale.ROOT);
+    }
+
+    @PrePersist
+    @PreUpdate
+    private void normalizeFields() {
+        this.code = normalizeCode(this.code);
     }
 
     public Long getId() {
@@ -84,7 +78,7 @@ class Convention {
     }
 
     public void setCode(String code) {
-        this.code = code;
+        this.code = normalizeCode(code);
     }
 
     public LocalDate getStartDate() {
@@ -119,15 +113,41 @@ class Convention {
         this.ticketsOffSaleDate = ticketsOffSaleDate;
     }
 
-    public Instant getCreatedAt() {
-        return createdAt;
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (o == null) {
+            return false;
+        }
+        Class<?> oEffectiveClass = o instanceof HibernateProxy proxy
+                ? proxy.getHibernateLazyInitializer().getPersistentClass()
+                : o.getClass();
+        Class<?> thisEffectiveClass = this instanceof HibernateProxy proxy
+                ? proxy.getHibernateLazyInitializer().getPersistentClass()
+                : this.getClass();
+        if (thisEffectiveClass != oEffectiveClass) {
+            return false;
+        }
+        Convention that = (Convention) o;
+        return id != null && Objects.equals(id, that.id);
     }
 
-    public Instant getUpdatedAt() {
-        return updatedAt;
+    @Override
+    public int hashCode() {
+        return this instanceof HibernateProxy proxy
+                ? proxy.getHibernateLazyInitializer().getPersistentClass().hashCode()
+                : getClass().hashCode();
     }
 
-    public Long getVersion() {
-        return version;
+    @Override
+    public String toString() {
+        return "Convention[id=" + id
+                + ", code=" + code
+                + ", startDate=" + startDate
+                + ", endDate=" + endDate
+                + ", version=" + getVersion()
+                + "]";
     }
 }

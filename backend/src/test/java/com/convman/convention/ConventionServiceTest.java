@@ -19,6 +19,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mapstruct.factory.Mappers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class ConventionServiceTest {
@@ -43,7 +45,7 @@ class ConventionServiceTest {
                 LocalDate.of(2026, 3, 1),
                 LocalDate.of(2026, 8, 10));
 
-        when(conventionRepository.existsByCodeIgnoreCase("CON026")).thenReturn(false);
+        when(conventionRepository.existsByCode("CON026")).thenReturn(false);
         when(conventionRepository.save(any(Convention.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         ConventionResponse response = conventionService.createConvention(request);
@@ -62,7 +64,7 @@ class ConventionServiceTest {
                 null,
                 null);
 
-        when(conventionRepository.existsByCodeIgnoreCase("CON026")).thenReturn(true);
+        when(conventionRepository.existsByCode("CON026")).thenReturn(true);
 
         assertThatThrownBy(() -> conventionService.createConvention(request))
                 .isInstanceOf(ResourceConflictException.class)
@@ -86,18 +88,45 @@ class ConventionServiceTest {
                 LocalDate.of(2026, 8, 16),
                 null,
                 null);
+        ReflectionTestUtils.setField(existing, "version", 0L);
+
         UpdateConventionRequest request = new UpdateConventionRequest(
                 "CON027",
                 LocalDate.of(2027, 8, 14),
                 LocalDate.of(2027, 8, 16),
                 null,
-                null);
+                null,
+                0L);
 
         when(conventionRepository.findById(1L)).thenReturn(Optional.of(existing));
-        when(conventionRepository.existsByCodeIgnoreCaseAndIdNot("CON027", 1L)).thenReturn(true);
+        when(conventionRepository.existsByCodeAndIdNot("CON027", 1L)).thenReturn(true);
 
         assertThatThrownBy(() -> conventionService.updateConvention(1L, request))
                 .isInstanceOf(ResourceConflictException.class)
                 .hasMessageContaining("CON027");
+    }
+
+    @Test
+    void updateConventionRejectsStaleVersionWithOptimisticLockingFailure() {
+        Convention existing = new Convention(
+                "CON026",
+                LocalDate.of(2026, 8, 14),
+                LocalDate.of(2026, 8, 16),
+                null,
+                null);
+        ReflectionTestUtils.setField(existing, "version", 2L);
+
+        UpdateConventionRequest request = new UpdateConventionRequest(
+                "CON026",
+                LocalDate.of(2026, 8, 14),
+                LocalDate.of(2026, 8, 16),
+                null,
+                null,
+                1L);
+
+        when(conventionRepository.findById(1L)).thenReturn(Optional.of(existing));
+
+        assertThatThrownBy(() -> conventionService.updateConvention(1L, request))
+                .isInstanceOf(ObjectOptimisticLockingFailureException.class);
     }
 }

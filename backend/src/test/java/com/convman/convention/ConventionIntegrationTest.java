@@ -79,12 +79,29 @@ class ConventionIntegrationTest {
                                   "startDate": "2027-08-13",
                                   "endDate": "2027-08-15",
                                   "ticketsOnSaleDate": null,
-                                  "ticketsOffSaleDate": null
+                                  "ticketsOffSaleDate": null,
+                                  "version": 0
                                 }
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("CON027"))
-                .andExpect(jsonPath("$.ticketsOnSaleDate").isEmpty());
+                .andExpect(jsonPath("$.ticketsOnSaleDate").isEmpty())
+                .andExpect(jsonPath("$.version").value(1));
+
+        mockMvc.perform(put("/api/v1/conventions/{id}", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "code": "CON028",
+                                  "startDate": "2028-08-13",
+                                  "endDate": "2028-08-15",
+                                  "ticketsOnSaleDate": null,
+                                  "ticketsOffSaleDate": null,
+                                  "version": 0
+                                }
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.title").value("Resource Conflict"));
 
         mockMvc.perform(delete("/api/v1/conventions/{id}", id))
                 .andExpect(status().isNoContent());

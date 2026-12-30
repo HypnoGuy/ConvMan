@@ -51,4 +51,23 @@ public record CreateConventionRequest(
         }
         return !ticketsOffSaleDate.isBefore(ticketsOnSaleDate);
     }
+
+    @JsonIgnore
+    @Schema(hidden = true)
+    @AssertTrue(message = "Tickets on-sale date is required when tickets off-sale date is set")
+    public boolean isTicketOnSaleDateRequiredWhenOffSaleSet() {
+        return ticketsOffSaleDate == null || ticketsOnSaleDate != null;
+    }
+
+    @JsonIgnore
+    @Schema(hidden = true)
+    @AssertTrue(message = "Ticket sale dates must be on or before convention end date")
+    public boolean isTicketSaleBeforeConventionEnd() {
+        if (endDate == null) {
+            return true;
+        }
+        boolean onSaleValid = ticketsOnSaleDate == null || !ticketsOnSaleDate.isAfter(endDate);
+        boolean offSaleValid = ticketsOffSaleDate == null || !ticketsOffSaleDate.isAfter(endDate);
+        return onSaleValid && offSaleValid;
+    }
 }

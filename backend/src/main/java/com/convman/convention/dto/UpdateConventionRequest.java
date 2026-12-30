@@ -6,6 +6,7 @@ import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
@@ -29,7 +30,12 @@ public record UpdateConventionRequest(
         LocalDate ticketsOnSaleDate,
 
         @Schema(description = "Date tickets go off sale", example = "2026-08-10", nullable = true)
-        LocalDate ticketsOffSaleDate
+        LocalDate ticketsOffSaleDate,
+
+        @Schema(description = "Expected optimistic locking version", example = "0")
+        @NotNull(message = "Version is required")
+        @PositiveOrZero(message = "Version must be zero or greater")
+        Long version
 ) {
 
     @JsonIgnore
@@ -50,5 +56,24 @@ public record UpdateConventionRequest(
             return true;
         }
         return !ticketsOffSaleDate.isBefore(ticketsOnSaleDate);
+    }
+
+    @JsonIgnore
+    @Schema(hidden = true)
+    @AssertTrue(message = "Tickets on-sale date is required when tickets off-sale date is set")
+    public boolean isTicketOnSaleDateRequiredWhenOffSaleSet() {
+        return ticketsOffSaleDate == null || ticketsOnSaleDate != null;
+    }
+
+    @JsonIgnore
+    @Schema(hidden = true)
+    @AssertTrue(message = "Ticket sale dates must be on or before convention end date")
+    public boolean isTicketSaleBeforeConventionEnd() {
+        if (endDate == null) {
+            return true;
+        }
+        boolean onSaleValid = ticketsOnSaleDate == null || !ticketsOnSaleDate.isAfter(endDate);
+        boolean offSaleValid = ticketsOffSaleDate == null || !ticketsOffSaleDate.isAfter(endDate);
+        return onSaleValid && offSaleValid;
     }
 }

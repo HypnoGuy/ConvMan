@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -24,6 +25,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -135,5 +137,57 @@ class ConventionControllerWebTest {
 
         mockMvc.perform(delete("/api/v1/conventions/42"))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @WithMockUser
+    void createConventionRejectsTicketSaleWindowAfterEndDateOrMissingOnSaleDate() throws Exception {
+        mockMvc.perform(post("/api/v1/conventions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "code": "CON026",
+                                  "startDate": "2026-08-14",
+                                  "endDate": "2026-08-16",
+                                  "ticketsOnSaleDate": null,
+                                  "ticketsOffSaleDate": "2026-08-20"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Validation Error"))
+                .andExpect(jsonPath("$.errors.ticketOnSaleDateRequiredWhenOffSaleSet").isNotEmpty())
+                .andExpect(jsonPath("$.errors.ticketSaleBeforeConventionEnd").isNotEmpty());
+    }
+
+    @Test
+    @WithMockUser
+    void updateConventionRequiresVersionAndMapsOptimisticLockConflict() throws Exception {
+        mockMvc.perform(put("/api/v1/conventions/42")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "code": "CON026",
+                                  "startDate": "2026-08-14",
+                                  "endDate": "2026-08-16"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.version").isNotEmpty());
+
+        when(conventionService.updateConvention(any(), any()))
+                .thenThrow(new ObjectOptimisticLockingFailureException(Convention.class, 42L));
+
+        mockMvc.perform(put("/api/v1/conventions/42")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "code": "CON026",
+                                  "startDate": "2026-08-14",
+                                  "endDate": "2026-08-16",
+                                  "version": 0
+                                }
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.title").value("Resource Conflict"));
     }
 }

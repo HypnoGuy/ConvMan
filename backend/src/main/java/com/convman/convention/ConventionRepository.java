@@ -8,9 +8,9 @@ interface ConventionRepository extends JpaRepository<Convention, Long> {
 
     List<Convention> findAllByOrderByStartDateAsc();
 
-    Optional<Convention> findByCodeIgnoreCase(String code);
+    Optional<Convention> findByCode(String code);
 
-    boolean existsByCodeIgnoreCase(String code);
+    boolean existsByCode(String code);
 
-    boolean existsByCodeIgnoreCaseAndIdNot(String code, Long id);
+    boolean existsByCodeAndIdNot(String code, Long id);
 }
